@@ -1,0 +1,59 @@
+/* Additional styles for Adversarial Attack Visualizer */
+
+/* Global styles */
+:root {
+  --color-dark-bg: #0f0f0f;
+  --color-card-bg: #1a1a1a;
+  --color-border: #2a2a2a;
+  --color-green: #22c55e;
+  --color-red: #ef4444;
+  --color-yellow: #eab308;
+  --color-blue: #3b82f6;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Ensure smooth loading state */
+body {
+  transition: background-color 0.3s ease;
+}
+
+/* Additional card hover effects */
+.card {
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.card:hover {
+  border-color: var(--color-blue);
+}
+
+/* Smooth image transitions */
+img {
+  transition: transform 0.3s ease;
+}
+
+img:hover {
+  transform: scale(1.02);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-card-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-blue);
+}

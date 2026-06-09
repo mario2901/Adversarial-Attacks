@@ -1,0 +1,2626 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Adversarial Attack Visualizer</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='tailwind.css') }}"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
+    <style>
+      * {
+        font-family: "Inter", sans-serif;
+      }
+
+      body {
+        background-color: #0f0f0f;
+        color: #e5e5e5;
+      }
+
+      .card {
+        background-color: #1a1a1a;
+        border-color: #2a2a2a;
+      }
+
+      .slider-container input[type="range"] {
+        width: 100%;
+        height: 6px;
+        border-radius: 3px;
+        background: linear-gradient(
+          to right,
+          #22c55e 0%,
+          #eab308 50%,
+          #ef4444 100%
+        );
+        outline: none;
+        -webkit-appearance: none;
+      }
+
+      .slider-container input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: white;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      }
+
+      .slider-container input[type="range"]::-moz-range-thumb {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: white;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      }
+
+      .slider-container input[type="range"]::-webkit-slider-thumb:hover {
+        width: 24px;
+        height: 24px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      }
+
+      .slider-container input[type="range"]::-moz-range-thumb:hover {
+        width: 24px;
+        height: 24px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      }
+
+      .upload-zone {
+        border: 2px dashed #3b82f6;
+        border-radius: 10px;
+        transition: all 0.2s ease;
+      }
+
+      .upload-zone.drag-over {
+        border-color: #22c55e;
+        background-color: rgba(34, 197, 94, 0.1);
+      }
+
+      .model-toggle {
+        transition: all 0.2s ease;
+      }
+
+      .model-toggle.active {
+        background-color: #3b82f6;
+        color: white;
+      }
+
+      .model-toggle:not(.active) {
+        background-color: #2a2a2a;
+        color: #9ca3af;
+      }
+
+      .attack-toggle {
+        transition: all 0.2s ease;
+      }
+
+      .attack-toggle.active {
+        background-color: #3b82f6;
+        color: white;
+      }
+
+      .attack-toggle:not(.active) {
+        background-color: #2a2a2a;
+        color: #9ca3af;
+      }
+
+      .models-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .btn-primary {
+        background-color: #3b82f6;
+        color: white;
+        transition: all 0.2s ease;
+      }
+
+      .btn-primary:hover {
+        background-color: #2563eb;
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px rgba(59, 130, 246, 0.2);
+      }
+
+      .btn-primary:disabled {
+        background-color: #4b5563;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .loading-spinner {
+        border: 3px solid #2a2a2a;
+        border-top: 3px solid #3b82f6;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        animation: spin 1s linear infinite;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      .toast {
+        animation: slideIn 0.3s ease;
+        animation-fill-mode: forwards;
+      }
+
+      @keyframes slideIn {
+        from {
+          transform: translateY(20px);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0);
+          opacity: 1;
+        }
+      }
+
+      .image-card {
+        border-radius: 10px;
+        overflow: hidden;
+        transition: all 0.3s ease;
+        cursor: pointer;
+      }
+
+      .image-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      }
+
+      .bar-chart {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .bar-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .bar-label {
+        min-width: 140px;
+        font-size: 13px;
+        color: #d1d5db;
+      }
+
+      .bar-fill {
+        flex: 1;
+        height: 24px;
+        border-radius: 4px;
+        background: linear-gradient(90deg, #3b82f6, #1e40af);
+        transition: all 0.3s ease;
+        position: relative;
+      }
+
+      .bar-confidence {
+        font-size: 13px;
+        font-weight: 600;
+        color: white;
+        min-width: 40px;
+        text-align: right;
+      }
+
+      .bar-item.highlight .bar-fill {
+        background: linear-gradient(90deg, #22c55e, #15803d);
+        box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
+      }
+
+      .sticky-control {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+      }
+
+      @media (max-width: 768px) {
+        .sticky-control {
+          position: static;
+        }
+      }
+
+      .attack-badge {
+        border-radius: 8px;
+        padding: 16px 24px;
+        font-size: 20px;
+        font-weight: 700;
+        text-align: center;
+        transition: all 0.3s ease;
+      }
+
+      .attack-badge.success {
+        background: linear-gradient(
+          135deg,
+          rgba(239, 68, 68, 0.2),
+          rgba(220, 38, 38, 0.2)
+        );
+        color: #fca5a5;
+        border: 2px solid #ef4444;
+      }
+
+      .attack-badge.held {
+        background: linear-gradient(
+          135deg,
+          rgba(34, 197, 94, 0.2),
+          rgba(16, 185, 129, 0.2)
+        );
+        color: #86efac;
+        border: 2px solid #22c55e;
+      }
+
+      .prediction-header {
+        font-size: 18px;
+        font-weight: 700;
+        padding-bottom: 12px;
+        border-bottom: 2px solid;
+        margin-bottom: 16px;
+      }
+
+      .prediction-header.original {
+        color: #22c55e;
+        border-color: #22c55e;
+      }
+
+      .prediction-header.adversarial {
+        border-color: #ef4444;
+      }
+
+      .prediction-header.adversarial.success {
+        color: #ef4444;
+      }
+
+      .prediction-header.adversarial.held {
+        color: #22c55e;
+      }
+
+      .confidence-comparison {
+        background: linear-gradient(135deg, #1a1a1a, #2a2a2a);
+        border-radius: 10px;
+        padding: 20px;
+        margin-top: 20px;
+      }
+
+      .comparison-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 12px 0;
+      }
+
+      .comparison-arrow {
+        font-size: 24px;
+        color: #3b82f6;
+        animation: pulse 1s infinite;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      .skeleton-loader {
+        background: linear-gradient(
+          90deg,
+          #2a2a2a 25%,
+          #3a3a3a 50%,
+          #2a2a2a 75%
+        );
+        background-size: 200% 100%;
+        animation: loading 1.5s infinite;
+      }
+
+      @keyframes loading {
+        0% {
+          background-position: 200% 0;
+        }
+        100% {
+          background-position: -200% 0;
+        }
+      }
+
+      .fade-in {
+        animation: fadeIn 0.4s ease;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
+      .tab-content {
+        display: none;
+      }
+
+      .tab-content.active {
+        display: block;
+      }
+
+      textarea {
+        background-color: #1a1a1a;
+        border-color: #2a2a2a;
+        color: #e5e5e5;
+        font-family: "Monaco", "Menlo", monospace;
+      }
+
+      textarea:focus {
+        border-color: #3b82f6;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+      }
+
+      mark {
+        background-color: #eab308;
+        color: #000;
+        padding: 2px 4px;
+        border-radius: 3px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body class="bg-gray-950">
+    <div class="min-h-screen">
+      <!-- Navbar -->
+      <nav
+        class="border-b border-gray-800 sticky top-0 z-20 bg-black bg-opacity-95 backdrop-blur"
+      >
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h1 class="text-2xl font-bold text-white">
+                Adversarial Attack Visualizer
+              </h1>
+              <p class="text-gray-400 text-sm mt-1">
+                Explore how neural networks are fooled by adversarial
+                perturbations
+              </p>
+            </div>
+            <div
+              id="healthStatus"
+              class="flex items-center gap-2 text-sm text-gray-400"
+            >
+              <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+              <span>Ready</span>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Tab Navigation -->
+      <nav
+        class="border-b border-gray-800 bg-black bg-opacity-50 sticky top-16 z-10"
+      >
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="flex gap-8 overflow-x-auto">
+            <button
+              id="tabImageAttacks"
+              class="tab-button active py-4 px-2 border-b-2 border-blue-500 text-white font-600 text-sm transition whitespace-nowrap"
+            >
+              Image Attacks
+            </button>
+            <button
+              id="tabPatchAttack"
+              class="tab-button py-4 px-2 border-b-2 border-transparent text-gray-400 font-600 text-sm transition hover:text-gray-300 whitespace-nowrap"
+            >
+              Patch Attack
+            </button>
+            <button
+              id="tabDefense"
+              class="tab-button py-4 px-2 border-b-2 border-transparent text-gray-400 font-600 text-sm transition hover:text-gray-300 whitespace-nowrap"
+            >
+              Defense Testing
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Main Content -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Image Attacks Tab Content -->
+        <div id="imageAttacksTab" class="tab-content active">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- LEFT COLUMN: Controls Panel -->
+            <div class="lg:col-span-1">
+              <div class="sticky-control space-y-6">
+                <!-- Image Upload -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <label class="block text-sm font-semibold mb-4 text-gray-200"
+                    >Upload Image</label
+                  >
+
+                  <div
+                    id="uploadZone"
+                    class="upload-zone p-8 text-center bg-gray-900 cursor-pointer"
+                  >
+                    <svg
+                      class="w-8 h-8 mx-auto mb-2 text-blue-500"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 4v16m8-8H4"
+                      ></path>
+                    </svg>
+                    <p class="text-gray-300 font-500">
+                      Drag and drop image here
+                    </p>
+                    <p class="text-gray-500 text-sm mt-1">or click to browse</p>
+                    <p class="text-gray-600 text-xs mt-2">
+                      JPG, PNG • Max 10MB
+                    </p>
+                  </div>
+
+                  <input
+                    type="file"
+                    id="imageInput"
+                    accept="image/jpeg,image/png"
+                    class="hidden"
+                  />
+
+                  <!-- Image Preview -->
+                  <div id="imagePreview" class="mt-4 hidden">
+                    <img
+                      id="previewImage"
+                      src=""
+                      alt="Preview"
+                      class="w-full rounded-lg border border-gray-700"
+                    />
+                    <button
+                      id="clearImage"
+                      class="mt-3 w-full px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm font-500 transition"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Model Selector -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <label class="block text-sm font-semibold mb-4 text-gray-200"
+                    >Select Model</label
+                  >
+
+                  <div class="models-grid mb-4">
+                    <button
+                      id="modelEfficientNetB0"
+                      class="model-toggle active py-2 px-3 rounded-lg font-600 text-sm transition"
+                      value="efficientnet_b0"
+                    >
+                      EfficientNet-B0
+                    </button>
+                    <button
+                      id="modelViTB"
+                      class="model-toggle py-2 px-3 rounded-lg font-600 text-sm transition"
+                      value="vit_b_16"
+                    >
+                      ViT-B/16
+                    </button>
+                  </div>
+
+                  <div
+                    id="modelDescription"
+                    class="text-xs text-gray-400 leading-relaxed"
+                  >
+                    <p>
+                      <span class="font-600 text-gray-300">EfficientNet-B0:</span>
+                      Efficient CNN architecture. Scalable and accurate with fewer parameters.
+                    </p>
+                    <p class="mt-2">
+                      <span class="font-600 text-gray-300">ViT-B/16:</span>
+                      Vision Transformer. Attention-based architecture with
+                      different inductive biases.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Attack Method Selector -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <label class="block text-sm font-semibold mb-4 text-gray-200"
+                    >Attack Method</label
+                  >
+
+                  <!-- White-Box Attacks Section -->
+                  <div class="mb-4">
+                    <p
+                      class="text-xs font-semibold uppercase text-gray-500 mb-2"
+                    >
+                      White-Box
+                    </p>
+                    <div class="flex gap-3 mb-4">
+                      <button
+                        id="attackFGSM"
+                        class="attack-toggle active flex-1 py-2 px-4 rounded-lg font-600 text-sm transition"
+                      >
+                        FGSM
+                      </button>
+                      <button
+                        id="attackPGD"
+                        class="attack-toggle flex-1 py-2 px-4 rounded-lg font-600 text-sm transition"
+                      >
+                        PGD
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Black-Box Attacks Section -->
+                  <div class="mb-4">
+                    <p
+                      class="text-xs font-semibold uppercase text-gray-500 mb-2"
+                    >
+                      Black-Box
+                    </p>
+                    <div class="flex gap-3 mb-4 flex-wrap">
+                      <button
+                        id="attackSquare"
+                        class="attack-toggle flex-1 py-2 px-4 rounded-lg font-600 text-sm transition"
+                      >
+                        Square Attack
+                      </button>
+                      <button
+                        id="attackAutoAttack"
+                        class="attack-toggle flex-1 py-2 px-4 rounded-lg font-600 text-sm transition"
+                      >
+                        AutoAttack
+                      </button>
+                    </div>
+                    <p class="text-xs text-orange-400 font-500">
+                      ⚠ AutoAttack is slow — ~2-3 min on CPU
+                    </p>
+                  </div>
+
+                  <div
+                    id="attackDescription"
+                    class="text-xs text-gray-400 leading-relaxed"
+                  >
+                    <p>
+                      <span class="font-600 text-gray-300">FGSM:</span>
+                      Single-step gradient perturbation. Fast but suboptimal.
+                    </p>
+                    <p class="mt-2">
+                      <span class="font-600 text-gray-300">PGD:</span>
+                      Iterative gradient attack with projection. Strongest
+                      first-order method.
+                    </p>
+                    <p class="mt-2">
+                      <span class="font-600 text-gray-300">Square:</span>
+                      Black-box attack using random perturbations. No gradient
+                      access needed.
+                    </p>
+                    <p class="mt-2" id="autoattackDesc" style="display: none">
+                      <span class="font-600 text-gray-300">AutoAttack:</span>
+                      Ensemble of 4 attacks. State-of-the-art benchmark
+                      standard.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Epsilon Slider -->
+                <div
+                  id="epsilonCard"
+                  class="card border border-gray-700 p-6 rounded-xl"
+                >
+                  <div class="flex items-center justify-between mb-4">
+                    <label class="text-sm font-semibold text-gray-200"
+                      >Attack Strength (ε)</label
+                    >
+                    <span id="epsValue" class="text-lg font-bold text-blue-400"
+                      >0.05</span
+                    >
+                  </div>
+
+                  <div class="slider-container">
+                    <input
+                      type="range"
+                      id="epsSlider"
+                      min="0.01"
+                      max="0.30"
+                      step="0.01"
+                      value="0.05"
+                    />
+                  </div>
+
+                  <div
+                    class="flex justify-between mt-3 text-xs text-gray-400 font-500"
+                  >
+                    <span>Weak (0.01)</span>
+                    <span>Medium (0.10)</span>
+                    <span>Strong (0.30)</span>
+                  </div>
+
+                  <!-- Epsilon Note for Black-Box -->
+                  <div
+                    id="epsilonNote"
+                    class="mt-4 p-3 bg-orange-500 bg-opacity-10 border border-orange-600 border-opacity-30 rounded-lg text-xs text-orange-300 hidden"
+                  >
+                    <p>
+                      <span class="font-600">Note:</span> Epsilon is used
+                      differently in black-box attacks.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Run Attack Button -->
+                <button
+                  id="runAttackBtn"
+                  class="btn-primary w-full py-3 px-6 rounded-lg font-600 text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                  disabled
+                >
+                  <span>Run Attack</span>
+                </button>
+
+                <!-- Info Box -->
+                <div
+                  class="bg-blue-500 bg-opacity-10 border border-blue-600 border-opacity-30 rounded-lg p-4 text-xs text-blue-300"
+                >
+                  <p>
+                    <span class="font-600">FGSM Attack:</span> Fast Gradient
+                    Sign Method creates minimal perturbations to fool the model.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Results Panel -->
+            <div class="lg:col-span-2">
+              <div
+                id="resultsPlaceholder"
+                class="card border border-gray-700 p-12 rounded-xl text-center text-gray-400"
+              >
+                <svg
+                  class="w-16 h-16 mx-auto mb-4 text-gray-600 opacity-50"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  ></path>
+                </svg>
+                <p class="text-gray-300 font-500">
+                  Upload an image and run attack to see results
+                </p>
+              </div>
+
+              <div id="resultsContainer" class="hidden space-y-8 fade-in">
+                <!-- Image Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <!-- Original -->
+                  <div class="image-card border-2 border-green-500 bg-gray-900">
+                    <img
+                      id="originalImg"
+                      src=""
+                      alt="Original"
+                      class="w-full aspect-square object-cover"
+                    />
+                    <div class="p-3 text-center">
+                      <p class="text-sm font-600 text-green-400">
+                        Original Image
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Perturbation -->
+                  <div
+                    class="image-card border-2 border-yellow-500 bg-gray-900"
+                  >
+                    <img
+                      id="perturbationImg"
+                      src=""
+                      alt="Perturbation"
+                      class="w-full aspect-square object-cover"
+                      style="
+                        filter: contrast(1.2) brightness(0.85) saturate(0.3);
+                      "
+                    />
+                    <div class="p-3 text-center">
+                      <p class="text-sm font-600 text-yellow-400">
+                        Perturbation (x10)
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Adversarial -->
+                  <div
+                    class="image-card border-2 bg-gray-900"
+                    id="adversarialCard"
+                  >
+                    <img
+                      id="adversarialImg"
+                      src=""
+                      alt="Adversarial"
+                      class="w-full aspect-square object-cover"
+                    />
+                    <div class="p-3 text-center">
+                      <p class="text-sm font-600" id="adversarialLabel">
+                        Adversarial Image
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Attack Result Badge -->
+                <div id="attackBadge" class="attack-badge">
+                  ATTACK SUCCESSFUL
+                </div>
+
+                <div class="text-center text-xs text-gray-400">
+                  <p>
+                    Model:
+                    <span id="badgeModel" class="font-600 text-gray-300"
+                      >EfficientNet-B0</span
+                    >
+                    | Attack:
+                    <span id="badgeAttack" class="font-600 text-gray-300"
+                      >FGSM</span
+                    >
+                    <span
+                      id="badgeCategoryBadge"
+                      class="ml-2 px-2 py-1 rounded text-xs font-600"
+                      style="background-color: #3b82f6; color: white"
+                      >WHITE-BOX</span
+                    >
+                    | Epsilon:
+                    <span id="badgeEps" class="font-600 text-gray-300"
+                      >0.05</span
+                    >
+                  </p>
+                </div>
+
+                <!-- Predictions Comparison -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <!-- Original Predictions -->
+                  <div class="card border border-gray-700 p-6 rounded-xl">
+                    <div class="prediction-header original">
+                      Original Predictions
+                    </div>
+                    <div id="originalPredictions" class="bar-chart"></div>
+                  </div>
+
+                  <!-- Adversarial Predictions -->
+                  <div class="card border border-gray-700 p-6 rounded-xl">
+                    <div
+                      class="prediction-header adversarial"
+                      id="adversarialHeader"
+                    >
+                      Adversarial Predictions
+                    </div>
+                    <div id="adversarialPredictions" class="bar-chart"></div>
+                  </div>
+                </div>
+
+                <!-- Confidence Comparison -->
+                <div class="confidence-comparison">
+                  <p class="text-sm font-600 text-gray-300 mb-4">
+                    Top Prediction Confidence Shift
+                  </p>
+                  <div class="comparison-item">
+                    <div>
+                      <p class="text-xs text-gray-500">Original</p>
+                      <p class="font-600 text-green-400" id="origConfidence">
+                        -
+                      </p>
+                    </div>
+                    <div class="comparison-arrow">→</div>
+                    <div>
+                      <p class="text-xs text-gray-500">Adversarial</p>
+                      <p class="font-600 text-red-400" id="advConfidence">-</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Grad-CAM Visualization -->
+                <div id="gradcamSection" style="display: none">
+                  <div class="mt-8 mb-4">
+                    <h3 class="text-lg font-600 text-gray-300 mb-2">
+                      Grad-CAM: where the model looks
+                    </h3>
+                    <p class="text-xs text-gray-400 mb-4">
+                      <span class="font-600"
+                        >ℹ️ Red = high attention, Blue = low attention.</span
+                      >
+                      Shows which regions influenced the model's decision.
+                    </p>
+                  </div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Grad-CAM Original -->
+                    <div
+                      class="image-card border-2 border-green-500 bg-gray-900"
+                    >
+                      <img
+                        id="gradcamOriginalImg"
+                        src=""
+                        alt="Grad-CAM Original"
+                        class="w-full aspect-square object-cover"
+                      />
+                      <div class="p-3 text-center">
+                        <p class="text-sm font-600 text-green-400">
+                          Before Attack
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Grad-CAM Adversarial -->
+                    <div class="image-card border-2 border-red-500 bg-gray-900">
+                      <img
+                        id="gradcamAdversarialImg"
+                        src=""
+                        alt="Grad-CAM Adversarial"
+                        class="w-full aspect-square object-cover"
+                      />
+                      <div class="p-3 text-center">
+                        <p class="text-sm font-600 text-red-400">
+                          After Attack
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Patch Attack Tab Content -->
+        <div id="patchAttackTab" class="tab-content">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- LEFT COLUMN: Canvas & Controls -->
+            <div class="lg:col-span-1">
+              <div class="sticky-control space-y-6">
+                <!-- Image Upload -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <label class="block text-sm font-semibold mb-4 text-gray-200"
+                    >Upload Image</label
+                  >
+
+                  <div
+                    id="patchUploadZone"
+                    class="upload-zone p-8 text-center bg-gray-900 cursor-pointer"
+                  >
+                    <svg
+                      class="w-8 h-8 mx-auto mb-2 text-blue-500"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 4v16m8-8H4"
+                      ></path>
+                    </svg>
+                    <p class="text-gray-300 font-500">
+                      Drag and drop image here
+                    </p>
+                    <p class="text-gray-500 text-sm mt-1">or click to browse</p>
+                    <p class="text-gray-600 text-xs mt-2">
+                      JPG, PNG • Max 10MB
+                    </p>
+                  </div>
+
+                  <input
+                    type="file"
+                    id="patchImageInput"
+                    accept="image/jpeg,image/png"
+                    class="hidden"
+                  />
+
+                  <!-- Canvas for drawing -->
+                  <div id="patchCanvasContainer" class="hidden mt-4">
+                    <p class="text-xs font-600 text-gray-400 mb-2">
+                      Draw patch region (click and drag)
+                    </p>
+                    <canvas
+                      id="patchCanvas"
+                      width="224"
+                      height="224"
+                      class="w-full border border-gray-600 rounded-lg bg-gray-900 cursor-crosshair"
+                    ></canvas>
+                    <p class="text-xs text-gray-400 mt-2">
+                      Patch region: x=<span id="patchX">0</span>, y=<span
+                        id="patchY"
+                        >0</span
+                      >, w=<span id="patchW">0</span>, h=<span id="patchH"
+                        >0</span
+                      >
+                    </p>
+                    <button
+                      id="clearPatchBtn"
+                      class="mt-3 w-full px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm font-500 transition"
+                    >
+                      Clear Image
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Model Selector -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <label class="block text-sm font-semibold mb-4 text-gray-200"
+                    >Select Model</label
+                  >
+
+                  <div class="models-grid mb-4">
+                    <button
+                      id="patchModelEfficientNetB0"
+                      class="model-toggle active py-2 px-3 rounded-lg font-600 text-sm transition"
+                      value="efficientnet_b0"
+                    >
+                      EfficientNet-B0
+                    </button>
+                    <button
+                      id="patchModelViTB"
+                      class="model-toggle py-2 px-3 rounded-lg font-600 text-sm transition"
+                      value="vit_b_16"
+                    >
+                      ViT-B/16
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Iterations Slider -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <div class="flex items-center justify-between mb-4">
+                    <label class="text-sm font-semibold text-gray-200"
+                      >Iterations</label
+                    >
+                    <span
+                      id="patchIterValue"
+                      class="text-lg font-bold text-blue-400"
+                      >100</span
+                    >
+                  </div>
+
+                  <div class="slider-container">
+                    <input
+                      type="range"
+                      id="patchIterSlider"
+                      min="10"
+                      max="100"
+                      step="10"
+                      value="100"
+                    />
+                  </div>
+
+                  <div
+                    class="flex justify-between mt-3 text-xs text-gray-400 font-500"
+                  >
+                    <span>10</span>
+                    <span>50</span>
+                    <span>100</span>
+                  </div>
+                </div>
+
+                <!-- Run Attack Button -->
+                <button
+                  id="runPatchAttackBtn"
+                  class="btn-primary w-full py-3 px-6 rounded-lg font-600 text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                  disabled
+                >
+                  <span>Run Patch Attack</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Results -->
+            <div class="lg:col-span-2">
+              <div
+                id="patchResultsPlaceholder"
+                class="card border border-gray-700 p-12 rounded-xl text-center text-gray-400"
+              >
+                <svg
+                  class="w-16 h-16 mx-auto mb-4 text-gray-600 opacity-50"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  ></path>
+                </svg>
+                <p class="text-gray-300 font-500">
+                  Upload an image and draw a patch region to start
+                </p>
+              </div>
+
+              <div id="patchResultsContainer" class="hidden space-y-8 fade-in">
+                <!-- Image Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div class="image-card border-2 border-green-500 bg-gray-900">
+                    <img
+                      id="patchOriginalImg"
+                      src=""
+                      alt="Original"
+                      class="w-full aspect-square object-cover"
+                    />
+                    <div class="p-3 text-center">
+                      <p class="text-sm font-600 text-green-400">
+                        Original Image
+                      </p>
+                    </div>
+                  </div>
+
+                  <div
+                    class="image-card border-2 border-yellow-500 bg-gray-900"
+                  >
+                    <img
+                      id="patchPerturbationImg"
+                      src=""
+                      alt="Perturbation"
+                      class="w-full aspect-square object-cover"
+                      style="
+                        filter: contrast(1.2) brightness(0.85) saturate(0.3);
+                      "
+                    />
+                    <div class="p-3 text-center">
+                      <p class="text-sm font-600 text-yellow-400">
+                        Perturbation (x10)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="image-card border-2 border-red-500 bg-gray-900">
+                    <img
+                      id="patchPatchedImg"
+                      src=""
+                      alt="Patched"
+                      class="w-full aspect-square object-cover"
+                    />
+                    <div class="p-3 text-center">
+                      <p class="text-sm font-600 text-red-400">Patched Image</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Attack Result Badge -->
+                <div id="patchAttackBadge" class="attack-badge">
+                  ATTACK SUCCESSFUL
+                </div>
+
+                <!-- Predictions Comparison -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div class="card border border-gray-700 p-6 rounded-xl">
+                    <div class="prediction-header original">
+                      Original Predictions
+                    </div>
+                    <div id="patchOriginalPredictions" class="bar-chart"></div>
+                  </div>
+
+                  <div class="card border border-gray-700 p-6 rounded-xl">
+                    <div class="prediction-header adversarial">
+                      Patched Predictions
+                    </div>
+                    <div id="patchPatchedPredictions" class="bar-chart"></div>
+                  </div>
+                </div>
+
+                <!-- Metrics -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <p class="text-sm font-600 text-gray-300 mb-4">
+                    Attack Metrics
+                  </p>
+                  <div class="space-y-3 text-sm">
+                    <div class="flex justify-between">
+                      <span class="text-gray-400">L2 Norm:</span>
+                      <span id="patchL2Norm" class="font-600 text-gray-300"
+                        >-</span
+                      >
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-gray-400">PSNR (dB):</span>
+                      <span id="patchPSNR" class="font-600 text-gray-300"
+                        >-</span
+                      >
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Grad-CAM (if available) -->
+                <div id="patchGradcamSection" style="display: none">
+                  <h3 class="text-lg font-600 text-gray-300 mb-2">
+                    Grad-CAM Visualization
+                  </h3>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div
+                      class="image-card border-2 border-green-500 bg-gray-900"
+                    >
+                      <img
+                        id="patchGradcamOriginal"
+                        src=""
+                        alt="Grad-CAM Original"
+                        class="w-full aspect-square object-cover"
+                      />
+                      <div class="p-3 text-center">
+                        <p class="text-sm font-600 text-green-400">
+                          Before Attack
+                        </p>
+                      </div>
+                    </div>
+
+                    <div class="image-card border-2 border-red-500 bg-gray-900">
+                      <img
+                        id="patchGradcamAdversarial"
+                        src=""
+                        alt="Grad-CAM Adversarial"
+                        class="w-full aspect-square object-cover"
+                      />
+                      <div class="p-3 text-center">
+                        <p class="text-sm font-600 text-red-400">
+                          After Attack
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Attack Explanation -->
+                <div class="bg-gray-900 border border-gray-700 rounded-lg p-4">
+                  <p class="text-xs text-gray-400">
+                    <span class="font-600 text-gray-300"
+                      >Attack Description:</span
+                    >
+                  </p>
+                  <p
+                    id="patchAttackDescription"
+                    class="text-xs text-gray-400 mt-2 leading-relaxed"
+                  ></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Defense Testing Tab Content -->
+        <div id="defenseTab" class="tab-content">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- LEFT COLUMN: Controls -->
+            <div class="lg:col-span-1">
+              <div class="sticky-control space-y-6">
+                <!-- Image Upload -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <label class="block text-sm font-semibold mb-4 text-gray-200"
+                    >Upload Image</label
+                  >
+
+                  <div
+                    id="defenseUploadZone"
+                    class="upload-zone p-8 text-center bg-gray-900 cursor-pointer"
+                  >
+                    <svg
+                      class="w-8 h-8 mx-auto mb-2 text-blue-500"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 4v16m8-8H4"
+                      ></path>
+                    </svg>
+                    <p class="text-gray-300 font-500">Drag and drop image</p>
+                    <p class="text-gray-500 text-sm mt-1">or click to browse</p>
+                    <p class="text-gray-600 text-xs mt-2">
+                      JPG, PNG • Max 10MB
+                    </p>
+                  </div>
+
+                  <input
+                    type="file"
+                    id="defenseImageInput"
+                    accept="image/jpeg,image/png"
+                    class="hidden"
+                  />
+
+                  <div id="defensePreview" class="hidden mt-4">
+                    <img
+                      id="defensePreviewImg"
+                      src=""
+                      alt="Preview"
+                      class="w-full rounded-lg border border-gray-700"
+                    />
+                    <button
+                      id="clearDefenseImage"
+                      class="mt-3 w-full px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm font-500 transition"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Model Selector -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <label class="block text-sm font-semibold mb-4 text-gray-200"
+                    >Select Model</label
+                  >
+                  <div class="models-grid mb-4">
+                    <button
+                      id="defenseModelEfficientNetB0"
+                      class="model-toggle active py-2 px-3 rounded-lg font-600 text-sm transition"
+                      value="efficientnet_b0"
+                    >
+                      EfficientNet-B0
+                    </button>
+                    <button
+                      id="defenseModelViTB"
+                      class="model-toggle py-2 px-3 rounded-lg font-600 text-sm transition"
+                      value="vit_b_16"
+                    >
+                      ViT-B/16
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Attack Type -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <label class="block text-sm font-semibold mb-4 text-gray-200"
+                    >Attack Type</label
+                  >
+                  <select
+                    id="defenseAttackType"
+                    class="w-full px-4 py-2 rounded-lg bg-gray-800 border border-gray-700 text-gray-300 text-sm"
+                  >
+                    <option value="fgsm">FGSM</option>
+                    <option value="pgd">PGD</option>
+                    <option value="autoattack">AutoAttack (⚠ Slow)</option>
+                  </select>
+                </div>
+
+                <!-- Epsilon Slider -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <div class="flex items-center justify-between mb-4">
+                    <label class="text-sm font-semibold text-gray-200"
+                      >Attack Strength (ε)</label
+                    >
+                    <span
+                      id="defenseEpsValue"
+                      class="text-lg font-bold text-blue-400"
+                      >0.05</span
+                    >
+                  </div>
+                  <div class="slider-container">
+                    <input
+                      type="range"
+                      id="defenseEpsSlider"
+                      min="0.01"
+                      max="0.30"
+                      step="0.01"
+                      value="0.05"
+                    />
+                  </div>
+                  <div
+                    class="flex justify-between mt-3 text-xs text-gray-400 font-500"
+                  >
+                    <span>Weak (0.01)</span>
+                    <span>Medium (0.10)</span>
+                    <span>Strong (0.30)</span>
+                  </div>
+                </div>
+
+                <!-- Defense Type -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <label class="block text-sm font-semibold mb-4 text-gray-200"
+                    >Defense Method</label
+                  >
+                  <div class="space-y-2">
+                    <button
+                      id="defenseJPEG"
+                      class="defense-method active w-full px-4 py-3 rounded-lg bg-blue-900 text-blue-200 border border-blue-700 text-sm font-600 transition"
+                      data-defense="jpeg"
+                    >
+                      📦 JPEG Compression
+                    </button>
+                    <button
+                      id="defenseSmoothing"
+                      class="defense-method w-full px-4 py-3 rounded-lg bg-gray-800 text-gray-300 border border-gray-700 text-sm font-600 transition"
+                      data-defense="smoothing"
+                    >
+                      🌫️ Gaussian Smoothing
+                    </button>
+                    <button
+                      id="defenseSqueezing"
+                      class="defense-method w-full px-4 py-3 rounded-lg bg-gray-800 text-gray-300 border border-gray-700 text-sm font-600 transition"
+                      data-defense="squeezing"
+                    >
+                      🗜️ Feature Squeezing
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Run Button -->
+                <button
+                  id="runDefenseBtn"
+                  class="btn-primary w-full py-3 px-6 rounded-lg font-600 text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                  disabled
+                >
+                  <span>Test Defense</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Results -->
+            <div class="lg:col-span-2">
+              <div
+                id="defenseResultsPlaceholder"
+                class="card border border-gray-700 p-12 rounded-xl text-center text-gray-400"
+              >
+                <svg
+                  class="w-16 h-16 mx-auto mb-4 text-gray-600 opacity-50"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  ></path>
+                </svg>
+                <p class="text-gray-300 font-500">
+                  Upload an image and select attack + defense to test
+                </p>
+              </div>
+
+              <div
+                id="defenseResultsContainer"
+                class="hidden space-y-8 fade-in"
+              >
+                <!-- Pipeline Visualization -->
+                <div class="pipeline">
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Original -->
+                    <div
+                      class="image-card border-2 border-green-500 bg-gray-900"
+                    >
+                      <img
+                        id="defenseOriginalImg"
+                        src=""
+                        alt="Original"
+                        class="w-full aspect-square object-cover"
+                      />
+                      <div class="p-3 text-center">
+                        <p class="text-sm font-600 text-green-400">Original</p>
+                        <div
+                          id="defenseOriginalPred"
+                          class="text-xs text-gray-400 mt-1"
+                        ></div>
+                      </div>
+                    </div>
+
+                    <!-- Arrow + Attack -->
+                    <div class="flex flex-col justify-center items-center">
+                      <div class="text-center mb-2">
+                        <p
+                          class="text-xs font-600 text-gray-400"
+                          id="defenseAttackLabel"
+                        >
+                          FGSM
+                        </p>
+                        <span
+                          id="defenseAttackBadge"
+                          class="px-2 py-1 rounded text-xs font-600"
+                          style="background-color: #ef4444; color: white"
+                          >ATTACK</span
+                        >
+                      </div>
+                      <p class="text-2xl text-gray-500">→</p>
+                    </div>
+
+                    <!-- Adversarial -->
+                    <div class="image-card border-2 border-red-500 bg-gray-900">
+                      <img
+                        id="defenseAdversarialImg"
+                        src=""
+                        alt="Adversarial"
+                        class="w-full aspect-square object-cover"
+                      />
+                      <div class="p-3 text-center">
+                        <p class="text-sm font-600 text-red-400">Adversarial</p>
+                        <div
+                          id="defenseAdversarialPred"
+                          class="text-xs text-gray-400 mt-1"
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                    <!-- Arrow + Defense -->
+                    <div
+                      class="flex flex-col justify-center items-center md:col-start-2"
+                    >
+                      <div class="text-center mb-2">
+                        <p
+                          class="text-xs font-600 text-gray-400"
+                          id="defenseDefenseLabel"
+                        >
+                          JPEG
+                        </p>
+                        <span
+                          id="defenseDefenseBadge"
+                          class="px-2 py-1 rounded text-xs font-600"
+                          style="background-color: #3b82f6; color: white"
+                          >DEFENSE</span
+                        >
+                      </div>
+                      <p class="text-2xl text-gray-500">→</p>
+                    </div>
+
+                    <!-- Defended -->
+                    <div
+                      class="image-card border-2 border-yellow-500 bg-gray-900 md:col-start-3"
+                    >
+                      <img
+                        id="defenseDefendedImg"
+                        src=""
+                        alt="Defended"
+                        class="w-full aspect-square object-cover"
+                      />
+                      <div class="p-3 text-center">
+                        <p class="text-sm font-600 text-yellow-400">Defended</p>
+                        <div
+                          id="defenseDefendedPred"
+                          class="text-xs text-gray-400 mt-1"
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Metrics Table -->
+                <div class="card border border-gray-700 p-6 rounded-xl">
+                  <p class="text-sm font-600 text-gray-300 mb-4">
+                    Defense Effectiveness Metrics
+                  </p>
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                      <thead>
+                        <tr class="border-b border-gray-700">
+                          <th
+                            class="text-left py-2 px-2 text-gray-400 font-600"
+                          >
+                            Metric
+                          </th>
+                          <th
+                            class="text-right py-2 px-2 text-gray-400 font-600"
+                          >
+                            After Attack
+                          </th>
+                          <th
+                            class="text-right py-2 px-2 text-gray-400 font-600"
+                          >
+                            After Defense
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr class="border-b border-gray-700">
+                          <td class="py-2 px-2 text-gray-400">L2 Norm</td>
+                          <td
+                            class="text-right py-2 px-2 text-gray-300"
+                            id="defenseL2Attack"
+                          >
+                            -
+                          </td>
+                          <td
+                            class="text-right py-2 px-2 text-gray-300"
+                            id="defenseL2Defense"
+                          >
+                            -
+                          </td>
+                        </tr>
+                        <tr>
+                          <td class="py-2 px-2 text-gray-400">PSNR (dB)</td>
+                          <td
+                            class="text-right py-2 px-2 text-gray-300"
+                            id="defensePSNRAttack"
+                          >
+                            -
+                          </td>
+                          <td
+                            class="text-right py-2 px-2 text-gray-300"
+                            id="defensePSNRDefense"
+                          >
+                            -
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Defense Explanation -->
+                <div class="bg-gray-900 border border-gray-700 rounded-lg p-4">
+                  <p class="text-xs text-gray-400">
+                    <span class="font-600 text-gray-300"
+                      >Defense Description:</span
+                    >
+                  </p>
+                  <p
+                    id="defenseExplanation"
+                    class="text-xs text-gray-400 mt-2 leading-relaxed"
+                  ></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div
+      id="toastContainer"
+      class="fixed bottom-4 right-4 space-y-3 z-50"
+    ></div>
+
+    <script>
+      // State
+      let selectedModel = "efficientnet_b0";
+      let selectedAttack = "fgsm";
+      let selectedImage = null;
+      let isLoading = false;
+
+      // Toast notification function
+      function showToast(message, type = "error") {
+        const toast = document.createElement("div");
+        toast.className = `toast px-6 py-4 rounded-lg font-500 text-sm flex items-center gap-3 ${
+          type === "success"
+            ? "bg-green-500 text-white"
+            : type === "warning"
+              ? "bg-yellow-500 text-white"
+              : "bg-red-500 text-white"
+        }`;
+
+        const icon = type === "success" ? "✓" : type === "warning" ? "⚠" : "✕";
+
+        toast.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+        document.getElementById("toastContainer").appendChild(toast);
+
+        setTimeout(() => {
+          toast.remove();
+        }, 4000);
+      }
+
+      // Health check
+      async function checkHealth() {
+        try {
+          const response = await fetch("/health");
+          const data = await response.json();
+          if (data.status === "ok") {
+            document.getElementById("healthStatus").innerHTML =
+              '<div class="w-2 h-2 bg-green-500 rounded-full"></div><span>Ready</span>';
+          }
+        } catch (e) {
+          document.getElementById("healthStatus").innerHTML =
+            '<div class="w-2 h-2 bg-red-500 rounded-full"></div><span>Offline</span>';
+          showToast("Failed to connect to server", "error");
+        }
+      }
+
+      // Image upload handlers
+      const uploadZone = document.getElementById("uploadZone");
+      const imageInput = document.getElementById("imageInput");
+      const imagePreview = document.getElementById("imagePreview");
+
+      uploadZone.addEventListener("click", () => imageInput.click());
+
+      uploadZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        uploadZone.classList.add("drag-over");
+      });
+
+      uploadZone.addEventListener("dragleave", () => {
+        uploadZone.classList.remove("drag-over");
+      });
+
+      uploadZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove("drag-over");
+        if (e.dataTransfer.files.length) {
+          imageInput.files = e.dataTransfer.files;
+          handleImageUpload();
+        }
+      });
+
+      imageInput.addEventListener("change", handleImageUpload);
+
+      function handleImageUpload() {
+        const file = imageInput.files[0];
+
+        if (!file) return;
+
+        // Validate file type
+        if (!["image/jpeg", "image/png"].includes(file.type)) {
+          showToast("Only JPG and PNG files are allowed", "error");
+          imageInput.value = "";
+          return;
+        }
+
+        // Validate file size
+        if (file.size > 10 * 1024 * 1024) {
+          showToast("File size must be less than 10MB", "error");
+          imageInput.value = "";
+          return;
+        }
+
+        // Read and display preview
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          selectedImage = file;
+          document.getElementById("previewImage").src = e.target.result;
+          imagePreview.classList.remove("hidden");
+          uploadZone.classList.add("hidden");
+          document.getElementById("runAttackBtn").disabled = false;
+          showToast("Image uploaded successfully", "success");
+        };
+        reader.readAsDataURL(file);
+      }
+
+      document.getElementById("clearImage").addEventListener("click", () => {
+        selectedImage = null;
+        imageInput.value = "";
+        imagePreview.classList.add("hidden");
+        uploadZone.classList.remove("hidden");
+        document.getElementById("runAttackBtn").disabled = true;
+      });
+
+      // Model selector
+      document.getElementById("modelEfficientNetB0").addEventListener("click", () => {
+        selectedModel = "efficientnet_b0";
+        updateModelSelection();
+      });
+
+      document.getElementById("modelViTB").addEventListener("click", () => {
+        selectedModel = "vit_b_16";
+        updateModelSelection();
+      });
+
+      function updateModelSelection() {
+        document
+          .querySelectorAll(".model-toggle")
+          .forEach((btn) => btn.classList.remove("active"));
+
+        if (selectedModel === "efficientnet_b0") {
+          document.getElementById("modelEfficientNetB0").classList.add("active");
+          document.getElementById("modelDescription").innerHTML =
+            '<p><span class="font-600 text-gray-300">EfficientNet-B0:</span> Efficient CNN architecture. Scalable and accurate with fewer parameters.</p>';
+        } else if (selectedModel === "vit_b_16") {
+          document.getElementById("modelViTB").classList.add("active");
+          document.getElementById("modelDescription").innerHTML =
+            '<p><span class="font-600 text-gray-300">ViT-B/16:</span> Vision Transformer. Attention-based architecture with different inductive biases.</p>';
+        }
+      }
+
+      // Attack method selector
+      document.getElementById("attackFGSM").addEventListener("click", () => {
+        selectedAttack = "fgsm";
+        updateAttackSelection();
+      });
+
+      document.getElementById("attackPGD").addEventListener("click", () => {
+        selectedAttack = "pgd";
+        updateAttackSelection();
+      });
+
+      document.getElementById("attackSquare").addEventListener("click", () => {
+        selectedAttack = "square";
+        updateAttackSelection();
+      });
+
+      document
+        .getElementById("attackAutoAttack")
+        .addEventListener("click", () => {
+          selectedAttack = "autoattack";
+          updateAttackSelection();
+        });
+
+      function updateAttackSelection() {
+        // Remove active class from all attack buttons only
+        document
+          .querySelectorAll(".attack-toggle")
+          .forEach((btn) => btn.classList.remove("active"));
+
+        // Add active class to selected button
+        if (selectedAttack === "fgsm") {
+          document.getElementById("attackFGSM").classList.add("active");
+          document.getElementById("attackDescription").innerHTML =
+            '<p><span class="font-600 text-gray-300">FGSM:</span> Single-step gradient perturbation. Fast but suboptimal.</p>';
+        } else if (selectedAttack === "pgd") {
+          document.getElementById("attackPGD").classList.add("active");
+          document.getElementById("attackDescription").innerHTML =
+            '<p><span class="font-600 text-gray-300">PGD:</span> Iterative gradient attack with projection. Strongest first-order method.</p>';
+        } else if (selectedAttack === "square") {
+          document.getElementById("attackSquare").classList.add("active");
+          document.getElementById("attackDescription").innerHTML =
+            '<p><span class="font-600 text-gray-300">Square:</span> Black-box attack using random perturbations. No gradient access needed.</p>';
+        } else if (selectedAttack === "autoattack") {
+          document.getElementById("attackAutoAttack").classList.add("active");
+          document.getElementById("attackDescription").innerHTML =
+            '<p><span class="font-600 text-gray-300">AutoAttack:</span> Ensemble of 4 attacks. State-of-the-art benchmark standard.</p>';
+        }
+      }
+
+      // Epsilon slider
+      document.getElementById("epsSlider").addEventListener("input", (e) => {
+        const value = parseFloat(e.target.value);
+        document.getElementById("epsValue").textContent = value.toFixed(2);
+      });
+
+      // Run attack
+      document
+        .getElementById("runAttackBtn")
+        .addEventListener("click", runAttack);
+
+      async function runAttack() {
+        if (!selectedImage) {
+          showToast("Please upload an image first", "warning");
+          return;
+        }
+
+        isLoading = true;
+        document.getElementById("runAttackBtn").disabled = true;
+
+        // Update loading message based on attack type
+        let loadingMessage;
+        if (selectedAttack === "fgsm") {
+          loadingMessage = "Generating adversarial example...";
+        } else if (selectedAttack === "pgd") {
+          loadingMessage = "Running PGD attack (this may take a minute)...";
+        } else if (selectedAttack === "square") {
+          loadingMessage =
+            "Running Square Attack (black-box, this may take a few minutes)...";
+        } else if (selectedAttack === "autoattack") {
+          loadingMessage =
+            "Running AutoAttack ensemble (this may take 2-3 minutes)...";
+        }
+
+        document.getElementById("runAttackBtn").innerHTML =
+          `<div class="loading-spinner"></div><span>${loadingMessage}</span>`;
+        document.getElementById("resultsPlaceholder").classList.add("hidden");
+        document.getElementById("resultsContainer").classList.add("hidden");
+
+        try {
+          const formData = new FormData();
+          formData.append("image", selectedImage);
+          formData.append("model", selectedModel);
+          formData.append("attack_type", selectedAttack);
+          formData.append("eps", document.getElementById("epsSlider").value);
+
+          const response = await fetch("/predict", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const error = await response.json();
+            showToast(error.error || "Attack failed", "error");
+            return;
+          }
+
+          const data = await response.json();
+          displayResults(data);
+          showToast("Attack completed successfully", "success");
+        } catch (error) {
+          console.error("Error:", error);
+          showToast("Server error: " + error.message, "error");
+        } finally {
+          isLoading = false;
+          document.getElementById("runAttackBtn").disabled = false;
+          document.getElementById("runAttackBtn").innerHTML =
+            "<span>Run Attack</span>";
+        }
+      }
+
+      function displayResults(data) {
+        // Display images
+        document.getElementById("originalImg").src = data.original_image;
+        document.getElementById("perturbationImg").src =
+          data.perturbation_image;
+        document.getElementById("adversarialImg").src = data.adversarial_image;
+
+        // Update adversarial card border and label
+        const adversarialCard = document.getElementById("adversarialCard");
+        const adversarialLabel = document.getElementById("adversarialLabel");
+        if (data.attack_result === "success") {
+          adversarialCard.classList.remove("border-green-500");
+          adversarialCard.classList.add("border-red-500");
+          adversarialLabel.classList.remove("text-green-400");
+          adversarialLabel.classList.add("text-red-400");
+        } else {
+          adversarialCard.classList.remove("border-red-500");
+          adversarialCard.classList.add("border-green-500");
+          adversarialLabel.classList.remove("text-red-400");
+          adversarialLabel.classList.add("text-green-400");
+        }
+
+        // Update badge
+        const badge = document.getElementById("attackBadge");
+        const header = document.getElementById("adversarialHeader");
+        if (data.attack_result === "success") {
+          badge.textContent = "ATTACK SUCCESSFUL";
+          badge.className = "attack-badge success";
+          header.className = "prediction-header adversarial success";
+          header.style.color = "#ef4444";
+          header.style.borderColor = "#ef4444";
+        } else {
+          badge.textContent = "MODEL HELD";
+          badge.className = "attack-badge held";
+          header.className = "prediction-header adversarial held";
+          header.style.color = "#22c55e";
+          header.style.borderColor = "#22c55e";
+        }
+
+        // Map model key to display name
+        const modelNameMap = {
+          efficientnet_b0: "EfficientNet-B0",
+          vit_b_16: "ViT-B/16",
+        };
+        const displayModelName =
+          modelNameMap[data.model_used] || data.model_used.toUpperCase();
+        document.getElementById("badgeModel").textContent = displayModelName;
+
+        // Get attack type display name
+        let attackTypeDisplay = data.attack_type.toUpperCase();
+        if (data.attack_type === "square") {
+          attackTypeDisplay = "SQUARE ATTACK";
+        }
+        document.getElementById("badgeAttack").textContent = attackTypeDisplay;
+
+        // Update category badge color and text
+        const categoryBadge = document.getElementById("badgeCategoryBadge");
+        const categoryText =
+          data.attack_category === "white-box" ? "WHITE-BOX" : "BLACK-BOX";
+        const categoryColor =
+          data.attack_category === "white-box" ? "#3b82f6" : "#f97316";
+        categoryBadge.textContent = categoryText;
+        categoryBadge.style.backgroundColor = categoryColor;
+
+        document.getElementById("badgeEps").textContent =
+          data.epsilon.toFixed(2);
+
+        // Display predictions
+        displayPredictions(
+          data.original_predictions,
+          "originalPredictions",
+          true,
+        );
+        displayPredictions(
+          data.adversarial_predictions,
+          "adversarialPredictions",
+          true,
+        );
+
+        // Display confidence comparison
+        const origPred = data.original_predictions[0];
+        const advPred = data.adversarial_predictions[0];
+        document.getElementById("origConfidence").textContent =
+          `${origPred.label} ${(origPred.confidence * 100).toFixed(1)}%`;
+        document.getElementById("advConfidence").textContent =
+          `${advPred.label} ${(advPred.confidence * 100).toFixed(1)}%`;
+
+        // Handle Grad-CAM display
+        const gradcamSection = document.getElementById("gradcamSection");
+        if (data.gradcam_original && data.gradcam_adversarial) {
+          gradcamSection.style.display = "block";
+          document.getElementById("gradcamOriginalImg").src =
+            data.gradcam_original;
+          document.getElementById("gradcamAdversarialImg").src =
+            data.gradcam_adversarial;
+        } else {
+          gradcamSection.style.display = "none";
+        }
+
+        // Show results
+        document.getElementById("resultsPlaceholder").classList.add("hidden");
+        document.getElementById("resultsContainer").classList.remove("hidden");
+      }
+
+      function displayPredictions(predictions, containerId, highlight = false) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = predictions
+          .map(
+            (pred, idx) => `
+                <div class="bar-item ${idx === 0 && highlight ? "highlight" : ""}">
+                    <div class="bar-label">${pred.label}</div>
+                    <div class="bar-fill" style="width: ${pred.confidence * 100}%"></div>
+                    <div class="bar-confidence">${(pred.confidence * 100).toFixed(1)}%</div>
+                </div>
+            `,
+          )
+          .join("");
+      }
+
+      // ===== TAB SWITCHING =====
+      let currentTab = "imageAttacks";
+
+      document
+        .getElementById("tabImageAttacks")
+        .addEventListener("click", () => {
+          switchTab("imageAttacks");
+        });
+
+      document
+        .getElementById("tabPatchAttack")
+        .addEventListener("click", () => {
+          switchTab("patchAttack");
+        });
+
+      document.getElementById("tabDefense").addEventListener("click", () => {
+        switchTab("defense");
+      });
+
+      function switchTab(tab) {
+        if (currentTab === tab) return;
+
+        // Update active tab button
+        document.querySelectorAll(".tab-button").forEach((btn) => {
+          btn.classList.remove("active", "border-blue-500", "text-white");
+          btn.classList.add(
+            "border-transparent",
+            "text-gray-400",
+            "hover:text-gray-300",
+          );
+        });
+
+        const tabButtonMap = {
+          imageAttacks: "tabImageAttacks",
+          patchAttack: "tabPatchAttack",
+          defense: "tabDefense",
+        };
+
+        if (tabButtonMap[tab]) {
+          document
+            .getElementById(tabButtonMap[tab])
+            .classList.add("active", "border-blue-500", "text-white");
+          document
+            .getElementById(tabButtonMap[tab])
+            .classList.remove(
+              "border-transparent",
+              "text-gray-400",
+              "hover:text-gray-300",
+            );
+        }
+
+        // Update active tab content
+        const tabContentMap = {
+          imageAttacks: "imageAttacksTab",
+          patchAttack: "patchAttackTab",
+          defense: "defenseTab",
+        };
+
+        document.querySelectorAll(".tab-content").forEach((content) => {
+          content.classList.remove("active");
+        });
+
+        if (tabContentMap[tab]) {
+          document.getElementById(tabContentMap[tab]).classList.add("active");
+        }
+
+        currentTab = tab;
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      // Initialize
+      checkHealth();
+      updateModelSelection();
+
+      // ===== PATCH ATTACK FUNCTIONALITY =====
+      let selectedPatchModel = "efficientnet_b0";
+      let selectedPatchImage = null;
+      let patchRect = null;
+      let patchCanvasImage = null;
+
+      // Patch image upload
+      const patchUploadZone = document.getElementById("patchUploadZone");
+      const patchImageInput = document.getElementById("patchImageInput");
+      const patchCanvasContainer = document.getElementById(
+        "patchCanvasContainer",
+      );
+      const patchCanvas = document.getElementById("patchCanvas");
+      const patchCtx = patchCanvas.getContext("2d");
+
+      patchUploadZone.addEventListener("click", () => patchImageInput.click());
+
+      patchUploadZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        patchUploadZone.classList.add("drag-over");
+      });
+
+      patchUploadZone.addEventListener("dragleave", () => {
+        patchUploadZone.classList.remove("drag-over");
+      });
+
+      patchUploadZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        patchUploadZone.classList.remove("drag-over");
+        if (e.dataTransfer.files.length) {
+          patchImageInput.files = e.dataTransfer.files;
+          handlePatchImageUpload();
+        }
+      });
+
+      patchImageInput.addEventListener("change", handlePatchImageUpload);
+
+      function handlePatchImageUpload() {
+        const file = patchImageInput.files[0];
+        if (!file) return;
+
+        if (!["image/jpeg", "image/png"].includes(file.type)) {
+          showToast("Only JPG and PNG files are allowed", "error");
+          patchImageInput.value = "";
+          return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+          showToast("File size must be less than 10MB", "error");
+          patchImageInput.value = "";
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          selectedPatchImage = file;
+          const img = new Image();
+          img.onload = () => {
+            patchCanvasImage = img;
+            drawPatchCanvas();
+            patchUploadZone.classList.add("hidden");
+            patchCanvasContainer.classList.remove("hidden");
+            document.getElementById("runPatchAttackBtn").disabled = false;
+            showToast("Image uploaded successfully", "success");
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function drawPatchCanvas() {
+        patchCtx.clearRect(0, 0, patchCanvas.width, patchCanvas.height);
+        if (patchCanvasImage) {
+          patchCtx.drawImage(patchCanvasImage, 0, 0, 224, 224);
+        }
+
+        // Draw patch rectangle if exists
+        if (patchRect) {
+          patchCtx.strokeStyle = "rgba(239, 68, 68, 0.8)";
+          patchCtx.lineWidth = 2;
+          patchCtx.fillStyle = "rgba(239, 68, 68, 0.1)";
+          patchCtx.fillRect(patchRect.x, patchRect.y, patchRect.w, patchRect.h);
+          patchCtx.strokeRect(
+            patchRect.x,
+            patchRect.y,
+            patchRect.w,
+            patchRect.h,
+          );
+        }
+      }
+
+      // Canvas drawing interaction
+      let isDrawing = false,
+        startX = 0,
+        startY = 0;
+
+      patchCanvas.addEventListener("mousedown", (e) => {
+        isDrawing = true;
+        const rect = patchCanvas.getBoundingClientRect();
+        startX = (e.clientX - rect.left) * (224 / rect.width);
+        startY = (e.clientY - rect.top) * (224 / rect.height);
+      });
+
+      patchCanvas.addEventListener("mousemove", (e) => {
+        if (!isDrawing) return;
+        const rect = patchCanvas.getBoundingClientRect();
+        const currentX = (e.clientX - rect.left) * (224 / rect.width);
+        const currentY = (e.clientY - rect.top) * (224 / rect.height);
+
+        // Draw temp rectangle
+        drawPatchCanvas();
+        patchCtx.strokeStyle = "rgba(239, 68, 68, 0.8)";
+        patchCtx.lineWidth = 2;
+        patchCtx.fillStyle = "rgba(239, 68, 68, 0.1)";
+        const w = currentX - startX;
+        const h = currentY - startY;
+        patchCtx.fillRect(startX, startY, w, h);
+        patchCtx.strokeRect(startX, startY, w, h);
+      });
+
+      patchCanvas.addEventListener("mouseup", (e) => {
+        if (!isDrawing) return;
+        isDrawing = false;
+        const rect = patchCanvas.getBoundingClientRect();
+        const endX = (e.clientX - rect.left) * (224 / rect.width);
+        const endY = (e.clientY - rect.top) * (224 / rect.height);
+
+        patchRect = {
+          x: Math.min(startX, endX),
+          y: Math.min(startY, endY),
+          w: Math.abs(endX - startX),
+          h: Math.abs(endY - startY),
+        };
+
+        // Clamp to canvas
+        patchRect.x = Math.max(0, Math.min(patchRect.x, 224));
+        patchRect.y = Math.max(0, Math.min(patchRect.y, 224));
+        patchRect.w = Math.min(patchRect.w, 224 - patchRect.x);
+        patchRect.h = Math.min(patchRect.h, 224 - patchRect.y);
+
+        document.getElementById("patchX").textContent = Math.round(patchRect.x);
+        document.getElementById("patchY").textContent = Math.round(patchRect.y);
+        document.getElementById("patchW").textContent = Math.round(patchRect.w);
+        document.getElementById("patchH").textContent = Math.round(patchRect.h);
+
+        drawPatchCanvas();
+      });
+
+      // Patch model selector
+      document
+        .getElementById("patchModelEfficientNetB0")
+        .addEventListener("click", () => {
+          selectedPatchModel = "efficientnet_b0";
+          updatePatchModelSelection();
+        });
+
+      document
+        .getElementById("patchModelViTB")
+        .addEventListener("click", () => {
+          selectedPatchModel = "vit_b_16";
+          updatePatchModelSelection();
+        });
+
+      function updatePatchModelSelection() {
+        document
+          .querySelectorAll("#patchAttackTab .model-toggle")
+          .forEach((btn) => btn.classList.remove("active"));
+
+        if (selectedPatchModel === "efficientnet_b0") {
+          document.getElementById("patchModelEfficientNetB0").classList.add("active");
+        } else {
+          document.getElementById("patchModelViTB").classList.add("active");
+        }
+      }
+
+      // Patch iteration slider
+      document
+        .getElementById("patchIterSlider")
+        .addEventListener("input", (e) => {
+          document.getElementById("patchIterValue").textContent =
+            e.target.value;
+        });
+
+      // Clear patch image
+      document.getElementById("clearPatchBtn").addEventListener("click", () => {
+        selectedPatchImage = null;
+        patchImageInput.value = "";
+        patchCanvasContainer.classList.add("hidden");
+        patchUploadZone.classList.remove("hidden");
+        document.getElementById("runPatchAttackBtn").disabled = true;
+        patchRect = null;
+        patchCanvasImage = null;
+      });
+
+      // Run patch attack
+      document
+        .getElementById("runPatchAttackBtn")
+        .addEventListener("click", runPatchAttack);
+
+      async function runPatchAttack() {
+        if (!selectedPatchImage || !patchRect) {
+          showToast(
+            "Please upload an image and draw a patch region",
+            "warning",
+          );
+          return;
+        }
+
+        document.getElementById("runPatchAttackBtn").disabled = true;
+        document.getElementById("runPatchAttackBtn").innerHTML =
+          `<div class="loading-spinner"></div><span>Optimizing patch...</span>`;
+        document
+          .getElementById("patchResultsPlaceholder")
+          .classList.add("hidden");
+        document
+          .getElementById("patchResultsContainer")
+          .classList.add("hidden");
+
+        try {
+          const formData = new FormData();
+          formData.append("image", selectedPatchImage);
+          formData.append("model", selectedPatchModel);
+          formData.append("patch_x", Math.round(patchRect.x));
+          formData.append("patch_y", Math.round(patchRect.y));
+          formData.append("patch_w", Math.round(patchRect.w));
+          formData.append("patch_h", Math.round(patchRect.h));
+          formData.append(
+            "patch_iter",
+            document.getElementById("patchIterSlider").value,
+          );
+
+          const response = await fetch("/predict_patch", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const error = await response.json();
+            showToast(error.error || "Patch attack failed", "error");
+            return;
+          }
+
+          const data = await response.json();
+          displayPatchResults(data);
+          showToast("Patch attack completed successfully", "success");
+        } catch (error) {
+          console.error("Error:", error);
+          showToast("Server error: " + error.message, "error");
+        } finally {
+          document.getElementById("runPatchAttackBtn").disabled = false;
+          document.getElementById("runPatchAttackBtn").innerHTML =
+            "<span>Run Patch Attack</span>";
+        }
+      }
+
+      function displayPatchResults(data) {
+        document.getElementById("patchOriginalImg").src = data.original_image;
+        document.getElementById("patchPatchedImg").src = data.patched_image;
+        document.getElementById("patchPerturbationImg").src =
+          data.perturbation_image;
+
+        // Update badge
+        const badge = document.getElementById("patchAttackBadge");
+        if (data.attack_result === "success") {
+          badge.textContent = "ATTACK SUCCESSFUL";
+          badge.className = "attack-badge success";
+        } else {
+          badge.textContent = "ATTACK FAILED";
+          badge.className = "attack-badge held";
+        }
+
+        // Display predictions
+        displayPredictions(
+          data.original_predictions,
+          "patchOriginalPredictions",
+          true,
+        );
+        displayPredictions(
+          data.patched_predictions,
+          "patchPatchedPredictions",
+          true,
+        );
+
+        // Metrics
+        document.getElementById("patchL2Norm").textContent = data.l2_norm;
+        document.getElementById("patchPSNR").textContent = data.psnr_db ?? "∞";
+
+        // Grad-CAM
+        const gradcamSection = document.getElementById("patchGradcamSection");
+        if (data.gradcam_original && data.gradcam_adversarial) {
+          gradcamSection.style.display = "block";
+          document.getElementById("patchGradcamOriginal").src =
+            data.gradcam_original;
+          document.getElementById("patchGradcamAdversarial").src =
+            data.gradcam_adversarial;
+        } else {
+          gradcamSection.style.display = "none";
+        }
+
+        // Attack description
+        document.getElementById("patchAttackDescription").textContent =
+          data.attack_explanation;
+
+        document
+          .getElementById("patchResultsPlaceholder")
+          .classList.add("hidden");
+        document
+          .getElementById("patchResultsContainer")
+          .classList.remove("hidden");
+      }
+
+      // ===== DEFENSE TESTING FUNCTIONALITY =====
+      let selectedDefenseModel = "efficientnet_b0";
+      let selectedDefenseImage = null;
+      let selectedDefenseAttack = "fgsm";
+      let selectedDefenseType = "jpeg";
+
+      // Defense image upload
+      const defenseUploadZone = document.getElementById("defenseUploadZone");
+      const defenseImageInput = document.getElementById("defenseImageInput");
+      const defensePreview = document.getElementById("defensePreview");
+
+      defenseUploadZone.addEventListener("click", () =>
+        defenseImageInput.click(),
+      );
+
+      defenseUploadZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        defenseUploadZone.classList.add("drag-over");
+      });
+
+      defenseUploadZone.addEventListener("dragleave", () => {
+        defenseUploadZone.classList.remove("drag-over");
+      });
+
+      defenseUploadZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        defenseUploadZone.classList.remove("drag-over");
+        if (e.dataTransfer.files.length) {
+          defenseImageInput.files = e.dataTransfer.files;
+          handleDefenseImageUpload();
+        }
+      });
+
+      defenseImageInput.addEventListener("change", handleDefenseImageUpload);
+
+      function handleDefenseImageUpload() {
+        const file = defenseImageInput.files[0];
+        if (!file) return;
+
+        if (!["image/jpeg", "image/png"].includes(file.type)) {
+          showToast("Only JPG and PNG files are allowed", "error");
+          defenseImageInput.value = "";
+          return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+          showToast("File size must be less than 10MB", "error");
+          defenseImageInput.value = "";
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          selectedDefenseImage = file;
+          document.getElementById("defensePreviewImg").src = e.target.result;
+          defensePreview.classList.remove("hidden");
+          defenseUploadZone.classList.add("hidden");
+          document.getElementById("runDefenseBtn").disabled = false;
+          showToast("Image uploaded successfully", "success");
+        };
+        reader.readAsDataURL(file);
+      }
+
+      document
+        .getElementById("clearDefenseImage")
+        .addEventListener("click", () => {
+          selectedDefenseImage = null;
+          defenseImageInput.value = "";
+          defensePreview.classList.add("hidden");
+          defenseUploadZone.classList.remove("hidden");
+          document.getElementById("runDefenseBtn").disabled = true;
+        });
+
+      // Defense model selector
+      document
+        .getElementById("defenseModelEfficientNetB0")
+        .addEventListener("click", () => {
+          selectedDefenseModel = "efficientnet_b0";
+          updateDefenseModelSelection();
+        });
+
+      document
+        .getElementById("defenseModelViTB")
+        .addEventListener("click", () => {
+          selectedDefenseModel = "vit_b_16";
+          updateDefenseModelSelection();
+        });
+
+      function updateDefenseModelSelection() {
+        document
+          .querySelectorAll("#defenseTab .model-toggle")
+          .forEach((btn) => btn.classList.remove("active"));
+
+        if (selectedDefenseModel === "efficientnet_b0") {
+          document
+            .getElementById("defenseModelEfficientNetB0")
+            .classList.add("active");
+        } else {
+          document.getElementById("defenseModelViTB").classList.add("active");
+        }
+      }
+
+      // Defense attack type
+      document
+        .getElementById("defenseAttackType")
+        .addEventListener("change", (e) => {
+          selectedDefenseAttack = e.target.value;
+        });
+
+      // Defense epsilon slider
+      document
+        .getElementById("defenseEpsSlider")
+        .addEventListener("input", (e) => {
+          document.getElementById("defenseEpsValue").textContent = parseFloat(
+            e.target.value,
+          ).toFixed(2);
+        });
+
+      // Defense type selector
+      document.querySelectorAll(".defense-method").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".defense-method").forEach((b) => {
+            b.classList.remove("active");
+            b.style.backgroundColor = "#1f2937";
+            b.style.borderColor = "#4b5563";
+            b.style.color = "#d1d5db";
+          });
+          btn.classList.add("active");
+          btn.style.backgroundColor = "#1e3a8a";
+          btn.style.borderColor = "#1e40af";
+          btn.style.color = "#93c5fd";
+          selectedDefenseType = btn.getAttribute("data-defense");
+        });
+      });
+
+      // Run defense test
+      document
+        .getElementById("runDefenseBtn")
+        .addEventListener("click", runDefenseTest);
+
+      async function runDefenseTest() {
+        if (!selectedDefenseImage) {
+          showToast("Please upload an image first", "warning");
+          return;
+        }
+
+        document.getElementById("runDefenseBtn").disabled = true;
+        document.getElementById("runDefenseBtn").innerHTML =
+          `<div class="loading-spinner"></div><span>Running attack + defense pipeline...</span>`;
+        document
+          .getElementById("defenseResultsPlaceholder")
+          .classList.add("hidden");
+        document
+          .getElementById("defenseResultsContainer")
+          .classList.add("hidden");
+
+        try {
+          const formData = new FormData();
+          formData.append("image", selectedDefenseImage);
+          formData.append("model", selectedDefenseModel);
+          formData.append("attack_type", selectedDefenseAttack);
+          formData.append(
+            "eps",
+            document.getElementById("defenseEpsSlider").value,
+          );
+          formData.append("defense_type", selectedDefenseType);
+
+          const response = await fetch("/predict_defense", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const error = await response.json();
+            showToast(error.error || "Defense test failed", "error");
+            return;
+          }
+
+          const data = await response.json();
+          displayDefenseResults(data);
+          showToast("Defense test completed successfully", "success");
+        } catch (error) {
+          console.error("Error:", error);
+          showToast("Server error: " + error.message, "error");
+        } finally {
+          document.getElementById("runDefenseBtn").disabled = false;
+          document.getElementById("runDefenseBtn").innerHTML =
+            "<span>Test Defense</span>";
+        }
+      }
+
+      function displayDefenseResults(data) {
+        // Display images
+        document.getElementById("defenseOriginalImg").src = data.original_image;
+        document.getElementById("defenseAdversarialImg").src =
+          data.adversarial_image;
+        document.getElementById("defenseDefendedImg").src = data.defended_image;
+
+        // Display predictions
+        const origPred = data.original_predictions[0];
+        document.getElementById("defenseOriginalPred").innerHTML =
+          `<strong>${origPred.label}</strong><br>${(origPred.confidence * 100).toFixed(1)}%`;
+
+        const advPred = data.adversarial_predictions[0];
+        document.getElementById("defenseAdversarialPred").innerHTML =
+          `<strong>${advPred.label}</strong><br>${(advPred.confidence * 100).toFixed(1)}%`;
+
+        const defPred = data.defended_predictions[0];
+        document.getElementById("defenseDefendedPred").innerHTML =
+          `<strong>${defPred.label}</strong><br>${(defPred.confidence * 100).toFixed(1)}%`;
+
+        // Update attack label and badge
+        document.getElementById("defenseAttackLabel").textContent =
+          data.attack_type.toUpperCase();
+        const attackBadgeColor =
+          data.attack_result === "success" ? "#ef4444" : "#22c55e";
+        document.getElementById("defenseAttackBadge").style.backgroundColor =
+          attackBadgeColor;
+        document.getElementById("defenseAttackBadge").textContent =
+          data.attack_result === "success" ? "SUCCESS" : "FAILED";
+
+        // Update defense label and badge
+        const defenseNameMap = {
+          jpeg: "JPEG",
+          smoothing: "GAUSSIAN",
+          squeezing: "SQUEEZE",
+        };
+        document.getElementById("defenseDefenseLabel").textContent =
+          defenseNameMap[data.defense_type] || data.defense_type.toUpperCase();
+        const defenseBadgeColor = data.defense_effective
+          ? "#22c55e"
+          : "#ef4444";
+        document.getElementById("defenseDefenseBadge").style.backgroundColor =
+          defenseBadgeColor;
+        document.getElementById("defenseDefenseBadge").textContent =
+          data.defense_effective ? "RESTORED" : "FAILED";
+
+        // Update metrics table
+        document.getElementById("defenseL2Attack").textContent =
+          data.l2_norm_attack;
+        document.getElementById("defenseL2Defense").textContent =
+          data.l2_norm_after_defense;
+        document.getElementById("defensePSNRAttack").textContent =
+          data.psnr_attack ?? "∞";
+        document.getElementById("defensePSNRDefense").textContent =
+          data.psnr_defense ?? "∞";
+
+        // Update explanation
+        document.getElementById("defenseExplanation").textContent =
+          data.defense_explanation;
+
+        document
+          .getElementById("defenseResultsPlaceholder")
+          .classList.add("hidden");
+        document
+          .getElementById("defenseResultsContainer")
+          .classList.remove("hidden");
+      }
+    </script>
+  </body>
+</html>
