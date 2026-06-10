@@ -214,6 +214,4 @@ Runs an attack followed by a defense and returns all three stages.
 
 ---
 
-## License
 
-MIT License
